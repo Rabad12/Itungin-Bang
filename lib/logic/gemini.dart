@@ -122,7 +122,7 @@ Aturan:
 - name: nama toko, orang, atau barangnya, singkat, huruf awal kapital. Jangan masukkan kategori, nominal, atau cara bayar.
 - category: pilih yang paling cocok dari daftar.
 - typedCategory: isi hanya kalau pengguna benar-benar menulis nama kategorinya, biasanya di depan nama toko ("jajan indomaret" berarti "jajan"). Selain itu kosongkan.
-- payment: cara bayar yang ditulis (dompet digital, bank, atau Cash untuk tunai). Pakai ejaan dari daftar kalau cocok. Kosongkan kalau tidak disebut.
+- payment: asal uang keluar, atau tempat uang masuk untuk income, yang ditulis (dompet digital, bank, atau Tunai untuk cash, tunai, dan dompet). Pakai ejaan dari daftar kalau cocok. Kosongkan kalau tidak disebut.
 - date: YYYY-MM-DD, dihitung dari tanggal hari ini yang diberikan. Tanpa keterangan berarti hari ini. "tgl 5" berarti tanggal 5 terakhir yang sudah lewat.
 - unsure: true hanya kalau nominal, jenis, atau tanggalnya ditebak.
 - items: kosong untuk ketikan. Untuk struk, isi semua barang.

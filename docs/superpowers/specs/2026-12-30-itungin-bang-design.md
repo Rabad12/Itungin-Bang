@@ -125,6 +125,7 @@ Berlaku buat ketikan dan foto.
 ### 4. Grafik
 
 - Batang per kategori buat bulan yang dipilih, urut dari yang paling boros, plus nominal dan persennya.
+- **Keluar dari mana** dan **Masuk ke mana**: batang per tempat uang (GoPay, Jago, BCA, Tunai), dipisah antara pengeluaran dan pemasukan. `dompet`, `cash`, dan `tunai` dihitung satu: **Tunai**.
 - Naik/turun tiap kategori dibanding bulan sebelumnya **[usulan]**.
 - Ketuk kategori → list catetannya.
 - Pemasukan vs pengeluaran 6 bulan terakhir **[usulan]**.

@@ -22,7 +22,7 @@ final _ctx = ParseContext(
     Pot(id: 1, name: 'Liburan', balance: 9000000),
     Pot(id: 2, name: 'Dana Darurat', balance: 9000000),
   ],
-  payments: const ['GoPay', 'BCA', 'Cash'],
+  payments: const ['GoPay', 'BCA', 'Tunai'],
   remembered: const {},
 );
 

@@ -221,6 +221,53 @@ void main() {
     expect(await entries(), isEmpty);
   });
 
+  testWidgets('grafik: kategori, sumber, tren, dan ketuk untuk daftarnya', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester);
+    await tester.tap(find.text('Grafik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada pengeluaran di bulan ini.'), findsOneWidget);
+
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    await store.addManual([
+      expense(75000, date: today),
+      expense(25000, name: 'Kopi', category: 'Jajan', payment: 'dompet', date: today),
+      income(500000, date: today),
+    ], createdAt: '${today}T10:00:00');
+    await tester.tap(find.text('Catet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Bulan sebelumnya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Bulan berikutnya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grafik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Per kategori'), findsOneWidget);
+    expect(find.text('Keluar dari mana'), findsOneWidget);
+    expect(find.text('Masuk ke mana'), findsOneWidget);
+    expect(find.text('BCA'), findsOneWidget);
+    expect(find.text('Masuk vs keluar'), findsOneWidget);
+    expect(find.text('75%'), findsNWidgets(2));
+    expect(find.text('Tunai'), findsOneWidget);
+    expect(find.text('500.000'), findsNWidgets(2));
+    await tester.tap(find.text('Tunai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kopi'), findsOneWidget);
+    expect(find.text('Indomaret'), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BCA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gaji'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit catetan'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk ke mana (boleh kosong)'), findsOneWidget);
+  });
+
   testWidgets('layar tetap muat di HP kecil dengan huruf besar', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
@@ -236,6 +283,11 @@ void main() {
     await tester.tap(find.text('Indomaret'));
     await tester.pumpAndSettle();
     expect(find.text('Edit catetan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grafik'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

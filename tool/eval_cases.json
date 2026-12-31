@@ -70,7 +70,7 @@
     "category": [
      "Transport"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-29"
    }
   ]
@@ -96,7 +96,7 @@
     "category": [
      "Transport"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    }
   ]
@@ -349,7 +349,7 @@
     "category": [
      "Makan & minum"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    },
    {
@@ -360,7 +360,7 @@
      "Makan & minum",
      "Jajan"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    },
    {
@@ -370,7 +370,7 @@
     "category": [
      "Transport"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    }
   ]
@@ -400,7 +400,7 @@
     "category": [
      "Transport"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    }
   ]
@@ -415,7 +415,7 @@
     "category": [
      "Lainnya"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    }
   ]
@@ -456,7 +456,7 @@
     "category": [
      "Belanja"
     ],
-    "payment": "Cash",
+    "payment": "Tunai",
     "date": "2026-12-30"
    }
   ]

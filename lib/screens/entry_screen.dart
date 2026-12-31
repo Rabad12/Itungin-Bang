@@ -335,7 +335,11 @@ class _EntryScreenState extends State<EntryScreen> {
       TextFormField(
         key: ValueKey((d, 'payment')),
         initialValue: t.payment,
-        decoration: const InputDecoration(labelText: 'Bayar pake (boleh kosong)'),
+        decoration: InputDecoration(
+          labelText: t.type == TxType.income || t.type == TxType.withdraw
+              ? 'Masuk ke mana (boleh kosong)'
+              : 'Keluar dari mana (boleh kosong)',
+        ),
         onChanged: (v) => d.tx = d.tx.copyWith(payment: () => v.trim().isEmpty ? null : v.trim()),
       ),
       if (t.type == TxType.expense) ..._itemFields(d),

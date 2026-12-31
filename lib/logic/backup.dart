@@ -139,4 +139,5 @@ Future<void> importData(Database db, Backup backup) => db.transaction((txn) asyn
       await txn.insert(table, row as Map<String, Object?>);
     }
   }
+  await mergeCashNames(txn);
 });

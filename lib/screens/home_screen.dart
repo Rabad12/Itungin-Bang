@@ -7,6 +7,7 @@ import '../logic/db.dart';
 import '../logic/form.dart';
 import '../logic/models.dart';
 import 'entry_screen.dart';
+import 'month_title.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,13 +22,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _input = TextEditingController();
-  late String _month = _today.substring(0, 7);
   bool _saving = false;
   List<Entry>? _entries;
   bool _hasKey = true;
   ({int income, int expense, int saved}) _summary = (income: 0, expense: 0, saved: 0);
 
   Services get _services => widget.services;
+  String get _month => _services.month;
   String get _today => stamp(DateTime.now()).substring(0, 10);
 
   @override
@@ -59,11 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _goTo(String month) {
-    _month = month;
-    _load();
-  }
-
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _saving) return;
@@ -71,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await _services.store.addEntry(rawText: text, createdAt: stamp(DateTime.now()));
       _input.clear();
-      _goTo(_today.substring(0, 7));
+      _services.goTo(_today.substring(0, 7));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -105,21 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Row(
-        children: [
-          IconButton(
-            tooltip: 'Bulan sebelumnya',
-            icon: const Icon(Icons.chevron_left),
-            onPressed: () => _goTo(shiftMonth(_month, -1)),
-          ),
-          Flexible(child: Text(monthLabel(_month), style: Theme.of(context).textTheme.titleMedium)),
-          IconButton(
-            tooltip: 'Bulan berikutnya',
-            icon: const Icon(Icons.chevron_right),
-            onPressed: () => _goTo(shiftMonth(_month, 1)),
-          ),
-        ],
-      ),
+      title: MonthTitle(services: _services),
       titleSpacing: 4,
       actions: [
         IconButton(

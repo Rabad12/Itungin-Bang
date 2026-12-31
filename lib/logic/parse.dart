@@ -30,6 +30,17 @@ class Decision {
   final List<String> newCategories;
 }
 
+/// Sebutan lain untuk uang tunai, semuanya disimpan sebagai [cashName].
+const cashWords = ['cash', 'dompet', 'kontan', 'duit cash', 'uang cash', 'uang tunai', 'tunai'];
+const cashName = 'Tunai';
+
+/// Cara bayar yang rapi. [known] membuat "gopay" ikut ejaan "GoPay" yang sudah dipakai.
+String? cleanPayment(String? payment, [Iterable<String> known = const []]) {
+  final p = _text(payment);
+  if (p == null) return null;
+  return cashWords.contains(p.toLowerCase()) ? cashName : _match(known, p) ?? p;
+}
+
 bool isRealDate(String s) {
   final d = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s) ? DateTime.tryParse(s) : null;
   // DateTime menggeser 31 Februari ke Maret, jadi bandingkan balik.
@@ -118,7 +129,7 @@ Decision decide(String rawText, bool isPhoto, List<ParsedTx> parsed, ParseContex
           name: pot ?? p.pot ?? p.name,
           amount: p.amount,
           date: p.date,
-          payment: p.payment,
+          payment: cleanPayment(p.payment, ctx.payments),
           pot: pot ?? p.pot,
         ),
       );
@@ -145,7 +156,7 @@ Decision decide(String rawText, bool isPhoto, List<ParsedTx> parsed, ParseContex
         amount: p.amount,
         date: p.date,
         category: typed ?? _match(names, ctx.remembered[p.name.toLowerCase()]) ?? _match(names, p.category) ?? fallback,
-        payment: p.payment,
+        payment: cleanPayment(p.payment, ctx.payments),
         items: [for (final x in items) x.copyWith(category: typed ?? _match(names, x.category) ?? fallback)],
       ),
     );

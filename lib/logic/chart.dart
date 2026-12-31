@@ -11,7 +11,7 @@ class ChartRow {
     required this.changePercent,
   });
 
-  final int id;
+  final Object id;
   final String name;
   final int total;
 
@@ -26,7 +26,10 @@ class ChartRow {
   final int changePercent;
 }
 
-List<ChartRow> chartRows(List<({int id, String name, int total})> now, List<({int id, String name, int total})> prev) {
+List<ChartRow> chartRows(
+  List<({Object id, String name, int total})> now,
+  List<({Object id, String name, int total})> prev,
+) {
   final sorted = [...now]..sort((a, b) => b.total - a.total);
   final sum = sorted.fold(0, (s, r) => s + r.total);
   final largest = sorted.isEmpty ? 0 : sorted.first.total;

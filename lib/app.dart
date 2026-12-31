@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'logic/dates.dart';
 import 'logic/db.dart';
 import 'logic/gemini.dart';
 import 'logic/queue.dart';
+import 'screens/charts_screen.dart';
 import 'screens/home_screen.dart';
 
 /// Yang dipakai bersama semua layar. Memberi tahu pendengarnya saat data berubah.
@@ -28,6 +30,14 @@ class Services extends ChangeNotifier {
 
   void Function(int entryId, EntryStatus outcome)? onResult;
 
+  /// Bulan yang sedang dilihat, sama di semua tab.
+  String month = stamp(DateTime.now()).substring(0, 7);
+
+  void goTo(String value) {
+    month = value;
+    changed();
+  }
+
   void changed() => notifyListeners();
 
   Future<void> process() async {
@@ -50,6 +60,7 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   late final AppLifecycleListener _lifecycle;
+  int _tab = 0;
 
   @override
   void initState() {
@@ -73,7 +84,23 @@ class _AppState extends State<App> {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
-    home: HomeScreen(services: widget.services),
+    home: Scaffold(
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          HomeScreen(services: widget.services),
+          ChartsScreen(services: widget.services),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.edit_note), label: 'Catet'),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Grafik'),
+        ],
+      ),
+    ),
   );
 }
 

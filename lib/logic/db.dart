@@ -59,6 +59,7 @@ Future<Database> openAppDb(DatabaseFactory factory, String path) => factory.open
   options: OpenDatabaseOptions(
     version: 1,
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+    onOpen: mergeCashNames,
     onCreate: (db, _) async {
       await db.execute('''
         CREATE TABLE categories (
@@ -122,6 +123,15 @@ Future<Database> openAppDb(DatabaseFactory factory, String path) => factory.open
   ),
 );
 
+/// Merapikan catatan lama dan hasil impor yang masih memakai sebutan lain untuk tunai.
+Future<void> mergeCashNames(DatabaseExecutor db) => db.rawUpdate(
+  'UPDATE transactions SET payment = ? WHERE lower(payment) IN (${cashWords.map((_) => '?').join(', ')})',
+  [cashName, ...cashWords],
+);
+
+/// Catatan yang membentuk satu batang grafik.
+typedef Spending = ({int entryId, String name, String date, int amount});
+
 /// Pengeluaran per kategori. Struk dibagi menurut barangnya, dan selisihnya
 /// (diskon, pajak) masuk kategori utama struk.
 const _spending = '''
@@ -157,16 +167,6 @@ class Store {
   );
 
   Future<List<Entry>> listPending() => _entries("WHERE e.status = 'pending' ORDER BY e.id");
-
-  Future<List<Entry>> categoryEntries(String month, int categoryId) => _entries(
-    '''
-    JOIN (
-      SELECT entry_id, MAX(date) AS date FROM ($_spending)
-      WHERE category_id = ? AND date LIKE ? AND amount != 0 GROUP BY entry_id
-    ) d ON d.entry_id = e.id
-    ORDER BY d.date DESC, e.id DESC''',
-    [categoryId, '$month-%'],
-  );
 
   Future<List<Entry>> _entries(String rest, [List<Object?> args = const []]) async {
     final rows = await db.rawQuery('SELECT e.* FROM entries e $rest', args);
@@ -280,7 +280,7 @@ class Store {
         'date': t.date,
         'category_id': isPot ? null : await _categoryId(txn, t.category, t.type),
         'category_corrected': t.categoryCorrected ? 1 : 0,
-        'payment': t.payment,
+        'payment': cleanPayment(t.payment),
         'pot_id': isPot ? await _potId(txn, t.pot) : null,
       });
       for (final i in t.items) {
@@ -360,6 +360,57 @@ class Store {
     );
     return [for (final r in rows) (id: r['id']! as int, name: r['name']! as String, total: r['total']! as int)];
   }
+
+  /// Untuk struk, [Spending.amount] hanya bagian yang masuk kategori ini.
+  Future<List<Spending>> categorySpending(String month, int categoryId) async => _spendings(
+    await db.rawQuery(
+      '''
+      SELECT t.entry_id, t.name, t.date, SUM(s.amount) AS total
+      FROM ($_spending) s JOIN transactions t ON t.id = s.tx_id
+      WHERE s.category_id = ? AND s.date LIKE ?
+      GROUP BY t.id HAVING total != 0 ORDER BY t.date DESC, t.id DESC''',
+      [categoryId, '$month-%'],
+    ),
+  );
+
+  /// Id-nya cara bayar huruf kecil, kosong kalau tidak disebut.
+  Future<List<({String id, String name, int total})>> paymentTotals(
+    String month, {
+    TxType type = TxType.expense,
+  }) async {
+    // Dengan MAX(id), SQLite mengambil ejaan dari catatan terbaru.
+    final rows = await db.rawQuery(
+      '''
+      SELECT lower(COALESCE(payment, '')) AS key, payment, SUM(amount) AS total, MAX(id)
+      FROM transactions WHERE type = ? AND date LIKE ?
+      GROUP BY key ORDER BY total DESC''',
+      [type.name, '$month-%'],
+    );
+    return [
+      for (final r in rows)
+        (id: r['key']! as String, name: r['payment'] as String? ?? 'Ga disebut', total: r['total']! as int),
+    ];
+  }
+
+  Future<List<Spending>> paymentSpending(String month, String id, {TxType type = TxType.expense}) async => _spendings(
+    await db.rawQuery(
+      '''
+      SELECT entry_id, name, date, amount AS total FROM transactions
+      WHERE type = ? AND lower(COALESCE(payment, '')) = ? AND date LIKE ?
+      ORDER BY date DESC, id DESC''',
+      [type.name, id, '$month-%'],
+    ),
+  );
+
+  List<Spending> _spendings(List<Map<String, Object?>> rows) => [
+    for (final r in rows)
+      (
+        entryId: r['entry_id']! as int,
+        name: r['name']! as String,
+        date: r['date']! as String,
+        amount: r['total']! as int,
+      ),
+  ];
 
   Future<List<({String month, int income, int expense})>> monthlyTrend(String endMonth, int months) async {
     final end = DateTime.parse('$endMonth-01');

@@ -114,9 +114,9 @@ void main() {
     ]);
     final totals = {for (final t in await store.categoryTotals('2026-12')) t.name: t.total};
     expect(totals, {'Belanja': 35000, 'Makan & minum': 20000, 'Lainnya': 25000});
-    final coffee = await store.categoryEntries('2026-12', await categoryId('Makan & minum'));
-    expect(coffee.single.txs.single.name, 'Indomaret');
-    expect(await store.categoryEntries('2026-12', await categoryId('Jajan')), isEmpty);
+    final coffee = await store.categorySpending('2026-12', await categoryId('Makan & minum'));
+    expect((coffee.single.name, coffee.single.amount), ('Indomaret', totals['Makan & minum']));
+    expect(await store.categorySpending('2026-12', await categoryId('Jajan')), isEmpty);
   });
 
   test('nabung bukan pengeluaran, ambil bukan pemasukan', () async {
@@ -229,5 +229,42 @@ void main() {
       throwsA(isA<DataError>()),
     );
     expect(await store.listEntries('2026-12'), hasLength(1));
+  });
+
+  group('sumber pembayaran', () {
+    test('digabung tanpa peduli huruf besar, yang kosong tetap dihitung', () async {
+      await addSaved(store, [expense(80000, payment: 'gopay')]);
+      await addSaved(store, [expense(20000, payment: 'GoPay'), expense(5000, payment: null), income(1000000)]);
+      final totals = await store.paymentTotals('2026-12');
+      expect([for (final t in totals) (t.name, t.total)], [('GoPay', 100000), ('Ga disebut', 5000)]);
+      expect([for (final r in await store.paymentSpending('2026-12', totals.first.id)) r.amount], [20000, 80000]);
+      expect((await store.paymentSpending('2026-12', totals.last.id)).single.amount, 5000);
+    });
+
+    test('pemasukan dihitung terpisah dari pengeluaran', () async {
+      await addSaved(store, [income(5000000), expense(20000, payment: 'BCA')]);
+      final totals = await store.paymentTotals('2026-12', type: TxType.income);
+      expect([for (final t in totals) (t.name, t.total)], [('BCA', 5000000)]);
+      final rows = await store.paymentSpending('2026-12', totals.single.id, type: TxType.income);
+      expect(rows.single.amount, 5000000);
+    });
+
+    test('dompet dan cash disimpan sebagai Tunai', () async {
+      await addSaved(store, [
+        expense(1000, payment: 'dompet'),
+        expense(2000, payment: 'Cash'),
+        expense(3000, payment: 'BCA'),
+      ]);
+      expect([
+        for (final t in await store.paymentTotals('2026-12')) (t.name, t.total),
+      ], unorderedEquals([('Tunai', 3000), ('BCA', 3000)]));
+    });
+
+    test('catetan lama ikut dirapikan saat aplikasi dibuka', () async {
+      await addSaved(store, [expense(1000)]);
+      await store.db.update('transactions', {'payment': 'dompet'});
+      await mergeCashNames(store.db);
+      expect((await store.paymentTotals('2026-12')).single.name, 'Tunai');
+    });
   });
 }

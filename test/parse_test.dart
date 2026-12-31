@@ -90,6 +90,16 @@ void main() {
       expect(d.newCategories, ['Skincare']);
     });
 
+    test('cara bayar: dompet dan cash jadi Tunai, lainnya ikut ejaan lama', () {
+      for (final p in ['dompet', 'Cash', 'tunai', 'uang cash']) {
+        expect(cleanPayment(p), 'Tunai');
+      }
+      expect(cleanPayment('dompet digital'), 'dompet digital');
+      expect(cleanPayment(' gopay ', ['BCA', 'GoPay']), 'GoPay');
+      expect(cleanPayment(' '), isNull);
+      expect(cleanPayment(null), isNull);
+    });
+
     test('satu kata dari nama kategori sudah cukup', () {
       final warteg = tx(name: 'Warteg', amount: 20000, typed: 'makan');
       expect(text('makan warteg 20k', [warteg]).txs.single.category, 'Makan & minum');
