@@ -219,4 +219,15 @@ void main() {
     expect([for (final e in await store.listEntries('2026-11')) e.id], [id]);
     expect([for (final e in await store.listEntries('2026-12')) e.id], [id]);
   });
+
+  test('isi sendiri langsung tersimpan, dan batal semua kalau ada yang salah', () async {
+    final id = await store.addManual([expense(80000)], createdAt: '2026-12-30T10:00:00');
+    expect((await store.getEntry(id))!.status, EntryStatus.done);
+    expect((await store.getEntry(id))!.txs.single.amount, 80000);
+    await expectLater(
+      store.addManual([expense(1000, category: 'Ga ada')], createdAt: '2026-12-30T10:00:00'),
+      throwsA(isA<DataError>()),
+    );
+    expect(await store.listEntries('2026-12'), hasLength(1));
+  });
 }

@@ -13,10 +13,12 @@ import 'settings_screen.dart';
 
 /// Satu form untuk mengedit, mengecek hasil AI, dan mengisi manual.
 class EntryScreen extends StatefulWidget {
-  const EntryScreen({super.key, required this.services, required this.entryId});
+  const EntryScreen({super.key, required this.services, this.entryId});
 
   final Services services;
-  final int entryId;
+
+  /// Null untuk catatan baru yang diisi sendiri.
+  final int? entryId;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -52,6 +54,7 @@ class _ItemDraft {
 
 class _EntryScreenState extends State<EntryScreen> {
   Entry? _entry;
+  final _createdAt = stamp(DateTime.now());
   List<_Draft> _drafts = [];
   List<Category> _categories = [];
   List<Pot> _pots = [];
@@ -68,9 +71,11 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   Future<void> _load() async {
-    final entry = await _store.getEntry(widget.entryId);
+    final id = widget.entryId;
+    final entry = id == null ? null : await _store.getEntry(id);
     await _loadChoices();
     if (!mounted) return;
+    if (id == null) return setState(() => _drafts = [_Draft(emptyTx(_createdAt))]);
     if (entry == null) return Navigator.of(context).pop();
     final txs = entry.status == EntryStatus.done ? entry.txs : entry.drafts;
     setState(() {
@@ -111,8 +116,14 @@ class _EntryScreenState extends State<EntryScreen> {
     for (final t in txs) {
       if (txError(t, _categories, _pots) case final message?) throw DataError(message);
     }
-    await _store.saveEntry(widget.entryId, txs);
-    _close();
+    if (widget.entryId case final id?) {
+      await _store.saveEntry(id, txs);
+      _close();
+    } else {
+      final id = await _store.addManual(txs, createdAt: _createdAt);
+      _close();
+      _services.onResult?.call(id, EntryStatus.done);
+    }
   });
 
   Future<void> _delete() async {
@@ -131,7 +142,7 @@ class _EntryScreenState extends State<EntryScreen> {
     );
     if (sure != true) return;
     await _run(() async {
-      await _store.deleteEntry(widget.entryId);
+      await _store.deleteEntry(widget.entryId!);
       _close();
     });
   }
@@ -149,7 +160,8 @@ class _EntryScreenState extends State<EntryScreen> {
         title: Text(switch (entry?.status) {
           EntryStatus.review => 'Cek dulu',
           EntryStatus.pending => 'Isi manual',
-          _ => 'Edit catetan',
+          EntryStatus.done => 'Edit catetan',
+          null => widget.entryId == null ? 'Tambah catetan' : '',
         }),
         actions: [
           if (entry != null)
@@ -160,7 +172,7 @@ class _EntryScreenState extends State<EntryScreen> {
             ),
         ],
       ),
-      body: entry == null
+      body: _drafts.isEmpty
           ? const SizedBox()
           : SafeArea(
               child: Column(
@@ -169,16 +181,16 @@ class _EntryScreenState extends State<EntryScreen> {
                     child: ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        ..._intro(entry),
+                        if (entry != null) ..._intro(entry),
                         for (final (i, d) in _drafts.indexed) ...[
                           if (_drafts.length > 1) _draftHeader(i, d),
                           ..._fields(d),
                           const SizedBox(height: 16),
                         ],
                         TextButton.icon(
-                          onPressed: () => setState(() => _drafts.add(_Draft(emptyTx(entry.createdAt)))),
+                          onPressed: () => setState(() => _drafts.add(_Draft(emptyTx(entry?.createdAt ?? _createdAt)))),
                           icon: const Icon(Icons.add),
-                          label: const Text('Tambah catetan'),
+                          label: const Text('Catetan lain'),
                         ),
                       ],
                     ),
@@ -335,7 +347,28 @@ class _EntryScreenState extends State<EntryScreen> {
       if (c.kind == kind) c.name,
   ];
 
-  /// Pilihan nama, plus tombol bikin kalau nama dari ketikan belum ada.
+  Future<String?> _askName(String title) {
+    var name = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$title baru'),
+        content: TextField(
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(labelText: 'Nama baru'),
+          onChanged: (v) => name = v.trim(),
+          onSubmitted: (_) => Navigator.of(context).pop(name),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Ga jadi')),
+          TextButton(onPressed: () => Navigator.of(context).pop(name), child: const Text('Bikin')),
+        ],
+      ),
+    );
+  }
+
+  /// Pilihan nama, plus tombol bikin baru.
   List<Widget> _choice({
     required Object key,
     required String label,
@@ -346,9 +379,10 @@ class _EntryScreenState extends State<EntryScreen> {
     required Future<void> Function(String name) onCreate,
   }) {
     final known = names.contains(value);
+    final missing = value != null && value.isNotEmpty && !known;
     return [
       DropdownButtonFormField<String>(
-        key: ValueKey((key, known, names.length)),
+        key: ValueKey((key, known ? value : null, names.length)),
         initialValue: known ? value : null,
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
@@ -361,20 +395,24 @@ class _EntryScreenState extends State<EntryScreen> {
         ],
         onChanged: (v) => setState(() => onChanged(v)),
       ),
-      if (value != null && value.isNotEmpty && !known)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.add),
-            label: Text('$create $value'),
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                    await onCreate(value);
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: Text('$create ${missing ? value : 'baru'}'),
+          onPressed: _busy
+              ? null
+              : () async {
+                  final name = missing ? value : await _askName(create);
+                  if (name == null || name.isEmpty) return;
+                  await _run(() async {
+                    await onCreate(name);
                     await _loadChoices();
-                  }),
-          ),
+                    if (mounted) setState(() => onChanged(name));
+                  });
+                },
         ),
+      ),
     ];
   }
 

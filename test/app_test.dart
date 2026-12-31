@@ -155,6 +155,59 @@ void main() {
     expect((await entries()).single.txs.single.category, 'Skincare');
   });
 
+  testWidgets('tombol + mengisi sendiri tanpa AI dan tanpa kunci', (tester) async {
+    key = null;
+    answer = (_, _) => fail('AI tidak boleh dipanggil');
+    await start(tester);
+    await tester.tap(find.byTooltip('Isi sendiri'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah catetan'), findsWidgets);
+    expect(find.byTooltip('Hapus catetan'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nominal'), '80000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nama'), 'Indomaret');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jajan').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('-80.000'), findsOneWidget);
+    expect(find.text('Kesimpen: Indomaret 80.000 · Jajan'), findsOneWidget);
+    expect(await store.listPending(), isEmpty);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(await entries(), isEmpty);
+  });
+
+  testWidgets('keluar dari form tanpa simpan tidak meninggalkan catetan', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('Isi sendiri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Isi nominalnya dulu.'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(await entries(), isEmpty);
+  });
+
+  testWidgets('nabung sendiri bisa bikin pos baru', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('Isi sendiri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nabung'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nominal'), '500000');
+    await tester.tap(find.text('Bikin pos baru'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Nama baru'), 'Liburan');
+    await tester.tap(find.text('Bikin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect((await store.listPots()).single.balance, 500000);
+  });
+
   testWidgets('hapus minta konfirmasi', (tester) async {
     await start(tester);
     await type(tester, 'indomaret 80K gopay');
@@ -176,8 +229,13 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await start(tester);
     await type(tester, 'indomaret 80K gopay');
-    await tester.tap(find.text('-80.000'));
+    await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Indomaret'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit catetan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

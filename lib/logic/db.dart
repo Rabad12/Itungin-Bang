@@ -258,6 +258,18 @@ class Store {
     );
     if (updated == 0) return false;
     await _deleteTxs(txn, id);
+    await _insertTxs(txn, id, txs);
+    return true;
+  });
+
+  /// Diisi user sendiri, jadi langsung selesai tanpa lewat antrean AI.
+  Future<int> addManual(List<Tx> txs, {required String createdAt}) => db.transaction((txn) async {
+    final id = await txn.insert('entries', {'raw_text': '', 'created_at': createdAt, 'status': EntryStatus.done.name});
+    await _insertTxs(txn, id, txs);
+    return id;
+  });
+
+  Future<void> _insertTxs(Transaction txn, int id, List<Tx> txs) async {
     for (final t in txs) {
       final isPot = t.type == TxType.save || t.type == TxType.withdraw;
       final txId = await txn.insert('transactions', {
@@ -280,8 +292,7 @@ class Store {
         });
       }
     }
-    return true;
-  });
+  }
 
   Future<void> deleteEntry(int id) => db.transaction((txn) async {
     await _deleteTxs(txn, id);

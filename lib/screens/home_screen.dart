@@ -136,7 +136,14 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: ScaffoldMessenger(
               key: _messenger,
-              child: Scaffold(body: _list(context)),
+              child: Scaffold(
+                body: _list(context),
+                floatingActionButton: FloatingActionButton(
+                  tooltip: 'Isi sendiri',
+                  onPressed: () => _open(EntryScreen(services: _services)),
+                  child: const Icon(Icons.add),
+                ),
+              ),
             ),
           ),
           _composer(),
@@ -185,7 +192,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.only(bottom: 16),
+      // Ruang supaya baris terakhir tidak tertutup tombol +.
+      padding: const EdgeInsets.only(bottom: 88),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

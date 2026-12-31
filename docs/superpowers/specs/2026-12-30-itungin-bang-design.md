@@ -67,6 +67,7 @@ Aplikasinya buat lo sendiri dulu, tapi open source supaya orang lain bisa make. 
 
 - Ketikan **disimpen ke HP dulu**, baru dikirim ke AI.
 - Abis masuk list, muncul tombol **Batal** sebentar. Batal ngapus semua catetan dari ketikan itu.
+- Tombol **+** buat ngisi sendiri lewat form, tanpa AI dan tanpa kunci Gemini. Ga ada yang dikirim ke Google.
 - Ketuk catetan buat edit atau hapus.
 - **Cek dulu** muncul kalo salah satu ini kejadian:
   - AI bilang ragu.
