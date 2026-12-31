@@ -1,0 +1,479 @@
+[
+ {
+  "text": "indomaret 80K gopay",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "indomaret",
+    "amount": 80000,
+    "category": [
+     "Belanja",
+     "Jajan"
+    ],
+    "payment": "GoPay",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "jajan indomaret 80K gopay",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "indomaret",
+    "amount": 80000,
+    "category": [
+     "Jajan"
+    ],
+    "payment": "GoPay",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "belanja rita 120k bca",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "rita",
+    "amount": 120000,
+    "category": [
+     "Belanja"
+    ],
+    "payment": "BCA",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "gaji 5jt bca",
+  "expect": [
+   {
+    "type": "income",
+    "name": "gaji",
+    "amount": 5000000,
+    "category": [
+     "Gaji"
+    ],
+    "payment": "BCA",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "kemaren bensin 50rb cash",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "bensin",
+    "amount": 50000,
+    "category": [
+     "Transport"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-29"
+   }
+  ]
+ },
+ {
+  "text": "kopi 25k ovo, parkir 5k cash",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "kopi",
+    "amount": 25000,
+    "category": [
+     "Makan & minum",
+     "Jajan"
+    ],
+    "payment": "OVO",
+    "date": "2026-12-30"
+   },
+   {
+    "type": "expense",
+    "name": "parkir",
+    "amount": 5000,
+    "category": [
+     "Transport"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "nabung 500k liburan",
+  "expect": [
+   {
+    "type": "save",
+    "pot": "Liburan",
+    "amount": 500000,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "ambil 200k dana darurat",
+  "expect": [
+   {
+    "type": "withdraw",
+    "pot": "Dana Darurat",
+    "amount": 200000,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "makan cepek",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "makan",
+    "amount": 100000,
+    "category": [
+     "Makan & minum"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "parkir gocap",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "parkir",
+    "amount": 50000,
+    "category": [
+     "Transport"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "tgl 5 bayar listrik 350rb mandiri",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "listrik",
+    "amount": 350000,
+    "category": [
+     "Tagihan"
+    ],
+    "payment": "Mandiri",
+    "date": "2026-12-05"
+   }
+  ]
+ },
+ {
+  "text": "kemaren lusa nonton bioskop 100k dana",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 100000,
+    "category": [
+     "Hiburan"
+    ],
+    "payment": "DANA",
+    "date": "2026-12-28"
+   }
+  ]
+ },
+ {
+  "text": "transfer masuk dari budi 300k bca",
+  "expect": [
+   {
+    "type": "income",
+    "name": "budi",
+    "amount": 300000,
+    "category": [
+     "Lainnya"
+    ],
+    "payment": "BCA",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "dapet thr 2,5jt",
+  "expect": [
+   {
+    "type": "income",
+    "name": "thr",
+    "amount": 2500000,
+    "category": [
+     "Gaji",
+     "Lainnya"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "grab ke kantor 23rb gopay",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "grab",
+    "amount": 23000,
+    "category": [
+     "Transport"
+    ],
+    "payment": "GoPay",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "gofood ayam geprek 32.500 gopay",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "geprek",
+    "amount": 32500,
+    "category": [
+     "Makan & minum"
+    ],
+    "payment": "GoPay",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "kos desember 1.250.000 bca",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "kos",
+    "amount": 1250000,
+    "category": [
+     "Tagihan",
+     "Lainnya"
+    ],
+    "payment": "BCA",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "obat batuk apotek k24 45k",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 45000,
+    "category": [
+     "Kesehatan"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "spotify 55k jenius",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "spotify",
+    "amount": 55000,
+    "category": [
+     "Hiburan",
+     "Tagihan"
+    ],
+    "payment": "Jenius",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "alfamart 37500 qris",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "alfamart",
+    "amount": 37500,
+    "category": [
+     "Belanja",
+     "Jajan"
+    ],
+    "payment": "QRIS",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "idnomaret 42k gpay",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 42000,
+    "category": [
+     "Belanja",
+     "Jajan"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "2 kopi kenangan 50k shopeepay",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "kopi",
+    "amount": 50000,
+    "category": [
+     "Makan & minum",
+     "Jajan"
+    ],
+    "payment": "ShopeePay",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "bakso 20rb, es teh 5rb, parkir 2rb cash",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "bakso",
+    "amount": 20000,
+    "category": [
+     "Makan & minum"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   },
+   {
+    "type": "expense",
+    "name": "es teh",
+    "amount": 5000,
+    "category": [
+     "Makan & minum",
+     "Jajan"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   },
+   {
+    "type": "expense",
+    "name": "parkir",
+    "amount": 2000,
+    "category": [
+     "Transport"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "pulsa telkomsel 100k",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 100000,
+    "category": [
+     "Tagihan"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "servis motor 275rb cash",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 275000,
+    "category": [
+     "Transport"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "jual hp bekas 1,2jt cash",
+  "expect": [
+   {
+    "type": "income",
+    "name": "hp",
+    "amount": 1200000,
+    "category": [
+     "Lainnya"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "tagihan wifi indihome 385k bca",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 385000,
+    "category": [
+     "Tagihan"
+    ],
+    "payment": "BCA",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "nabung sejuta ke dana darurat",
+  "expect": [
+   {
+    "type": "save",
+    "pot": "Dana Darurat",
+    "amount": 1000000,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "belanja sayur di pasar 65 ribu tunai",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "",
+    "amount": 65000,
+    "category": [
+     "Belanja"
+    ],
+    "payment": "Cash",
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "tadi pagi sarapan nasi uduk 15k",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "nasi uduk",
+    "amount": 15000,
+    "category": [
+     "Makan & minum"
+    ],
+    "payment": null,
+    "date": "2026-12-30"
+   }
+  ]
+ }
+]
