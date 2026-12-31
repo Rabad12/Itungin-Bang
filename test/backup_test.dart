@@ -22,7 +22,9 @@ Future<void> fill(Store store) async {
     ),
     income(5000000),
     potTx(TxType.save, 500000),
+    move(100000),
   ]);
+  await store.saveSource(name: 'OVO', balance: 25000);
   final r = await store.addEntry(rawText: 'makan cepek', createdAt: now);
   await store.setReview(r, Decision(txs: [expense(100000)], reasons: const [ReviewReason.amountMismatch]));
   await store.addEntry(rawText: 'kopi 25k', createdAt: now);
@@ -50,6 +52,9 @@ void main() {
     final second = await exportData(other, '2027-01-01T00:00:00');
     expect(decode(second)..remove('exportedAt'), decode(first)..remove('exportedAt'));
     expect((await Store(other).monthSummary('2026-12')), await store.monthSummary('2026-12'));
+    final sources = [for (final s in await store.listSources()) (s.name, s.balance)];
+    expect(sources, contains(('OVO', 25000)));
+    expect([for (final s in await Store(other).listSources()) (s.name, s.balance)], sources);
     await other.close();
   });
 

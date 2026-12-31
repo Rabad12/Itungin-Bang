@@ -267,4 +267,138 @@ void main() {
       expect((await store.paymentTotals('2026-12')).single.name, 'Tunai');
     });
   });
+
+  group('sumber uang', () {
+    Future<Map<String, int>> balances() async => {for (final s in await store.listSources()) s.name: s.balance};
+    Future<int> sourceId(String name) async => (await store.listSources()).firstWhere((s) => s.name == name).id;
+
+    test('isinya ikut catatan, dan yang belum ada langsung ditambahkan', () async {
+      await store.saveSource(name: 'GoPay', balance: 160000);
+      await addSaved(store, [expense(20000, payment: 'gopay'), expense(20000, payment: 'ovo'), income(1000000)]);
+      await addSaved(store, [expense(5000, payment: null)]);
+      expect(await balances(), {'GoPay': 140000, 'ovo': -20000, 'BCA': 1000000});
+    });
+
+    test('nabung mengurangi, ambil tabungan menambah', () async {
+      await store.savePot(name: 'Liburan');
+      await store.saveSource(name: 'Jago', balance: 1000000);
+      await addSaved(store, [
+        potTx(TxType.save, 500000).copyWith(payment: () => 'Jago'),
+        potTx(TxType.withdraw, 100000).copyWith(payment: () => 'Jago'),
+      ]);
+      expect(await balances(), {'Jago': 600000});
+    });
+
+    test('pindah uang mengubah dua sumber, bukan pengeluaran atau pemasukan', () async {
+      await store.saveSource(name: 'Jago', balance: 2900000);
+      await store.saveSource(name: 'GoPay', balance: 160000);
+      final id = await addSaved(store, [move(100000)]);
+      expect(await balances(), {'Jago': 2800000, 'GoPay': 260000});
+      expect(await store.monthSummary('2026-12'), (income: 0, expense: 0, saved: 0));
+      expect(await store.paymentTotals('2026-12'), isEmpty);
+      expect((await store.getEntry(id))!.txs.single.title, 'Jago → GoPay');
+      await store.saveEntry(id, [move(50000)]);
+      expect(await balances(), {'Jago': 2850000, 'GoPay': 210000});
+      await store.deleteEntry(id);
+      expect(await balances(), {'Jago': 2900000, 'GoPay': 160000});
+    });
+
+    test('isi yang diketik jadi patokan baru', () async {
+      await addSaved(store, [expense(20000)]);
+      await store.saveSource(id: await sourceId('GoPay'), name: 'GoPay', balance: 160000);
+      expect(await balances(), {'GoPay': 160000});
+      await addSaved(store, [expense(10000)]);
+      expect(await balances(), {'GoPay': 150000});
+    });
+
+    test('ganti nama ikut di semua catatan', () async {
+      final a = await addSaved(store, [expense(20000, payment: 'jago')]);
+      final b = await addSaved(store, [move(5000), move(1000, from: 'GoPay', to: 'Jago')]);
+      await store.saveSource(id: await sourceId('jago'), name: 'Bank Jago', balance: 7000);
+      expect((await store.getEntry(a))!.txs.single.payment, 'Bank Jago');
+      expect([for (final t in (await store.getEntry(b))!.txs) t.title], ['Bank Jago → GoPay', 'GoPay → Bank Jago']);
+      expect(await balances(), {'Bank Jago': 7000, 'GoPay': 4000});
+    });
+
+    test('nama kembar dan kosong ditolak, dompet jadi Tunai', () async {
+      await store.saveSource(name: 'dompet', balance: 50000);
+      expect(await balances(), {'Tunai': 50000});
+      final id = await store.saveSource(name: 'GoPay', balance: 0);
+      for (final name in ['tunai', 'cash', '  ']) {
+        await expectLater(store.saveSource(name: name, balance: 0), throwsA(isA<DataError>()));
+        await expectLater(store.saveSource(id: id, name: name, balance: 9), throwsA(isA<DataError>()));
+      }
+      expect(await balances(), {'Tunai': 50000, 'GoPay': 0});
+    });
+
+    test('hapus tidak menghapus catatan, dan bisa ditambah lagi dengan isi yang pas', () async {
+      final id = await addSaved(store, [expense(20000)]);
+      await store.deleteSource(await sourceId('GoPay'));
+      expect(await balances(), isEmpty);
+      expect((await store.getEntry(id))!.txs.single.payment, 'GoPay');
+      expect((await store.paymentTotals('2026-12')).single.total, 20000);
+      await store.saveSource(name: 'gopay', balance: 75000);
+      expect(await balances(), {'gopay': 75000});
+    });
+
+    test('yang masih dicek belum dihitung', () async {
+      final r = await store.addEntry(rawText: 'x', createdAt: '2026-12-30T10:00:00');
+      await store.setReview(r, Decision(txs: [move(100000)], reasons: const [ReviewReason.unsure]));
+      expect(await balances(), isEmpty);
+      expect((await store.getEntry(r))!.drafts.single.moveTo, 'GoPay');
+    });
+  });
+
+  test('database versi 1 naik versi tanpa kehilangan data', () async {
+    final dir = await Directory.systemTemp.createTemp('itungin');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/a.db';
+    final old = await databaseFactoryFfiNoIsolate.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          for (final sql in _version1) {
+            await db.execute(sql);
+          }
+        },
+      ),
+    );
+    await old.close();
+
+    final db = await openAppDb(databaseFactoryFfiNoIsolate, path);
+    addTearDown(db.close);
+    final s = Store(db);
+    expect(await s.monthSummary('2026-12'), (income: 3000000, expense: 360000, saved: 0));
+    expect((await s.getEntry(1))!.txs, hasLength(5));
+    expect((await s.getEntry(1))!.txs.first.items.single.name, 'Sabun');
+    expect((await s.getEntry(2))!.drafts.single.amount, 5000);
+    expect(
+      {for (final x in await s.listSources()) x.name.toLowerCase(): x.balance},
+      {'gopay': -240000, 'tunai': -120000, 'jago': 3000000},
+    );
+    await addSaved(s, [move(100000, from: 'jago')]);
+    expect((await s.listSources()).firstWhere((x) => x.name == 'jago').balance, 2900000);
+  });
 }
+
+/// Skema versi 1 apa adanya. Jangan diubah: ini yang sudah terpasang di HP orang.
+const _version1 = [
+  'CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, kind TEXT NOT NULL, fallback INTEGER NOT NULL DEFAULT 0, UNIQUE (kind, name))',
+  'CREATE TABLE pots (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, target INTEGER)',
+  "CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, raw_text TEXT NOT NULL, photo TEXT, created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', drafts_json TEXT NOT NULL DEFAULT '[]', reasons_json TEXT NOT NULL DEFAULT '[]', new_categories_json TEXT NOT NULL DEFAULT '[]', error TEXT)",
+  'CREATE TABLE transactions (id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL REFERENCES entries (id), type TEXT NOT NULL, name TEXT NOT NULL, amount INTEGER NOT NULL, date TEXT NOT NULL, category_id INTEGER REFERENCES categories (id), category_corrected INTEGER NOT NULL DEFAULT 0, payment TEXT, pot_id INTEGER REFERENCES pots (id))',
+  'CREATE INDEX transactions_date ON transactions (date)',
+  'CREATE INDEX transactions_entry ON transactions (entry_id)',
+  'CREATE TABLE items (id INTEGER PRIMARY KEY, transaction_id INTEGER NOT NULL REFERENCES transactions (id), name TEXT NOT NULL, price INTEGER NOT NULL, category_id INTEGER NOT NULL REFERENCES categories (id))',
+  'CREATE INDEX items_transaction ON items (transaction_id)',
+  "INSERT INTO categories VALUES (1, 'Belanja', 'expense', 0), (2, 'Lainnya', 'expense', 1), (3, 'Gaji', 'income', 0), (4, 'Lainnya', 'income', 1)",
+  "INSERT INTO entries (raw_text, created_at, status) VALUES ('x', '2026-12-30T10:00:00', 'done')",
+  '''INSERT INTO entries (raw_text, created_at, status, drafts_json) VALUES ('kopi', '2026-12-30T10:00:00', 'review',
+    '[{"type":"expense","name":"Kopi","amount":5000,"date":"2026-12-30","category":"Belanja","categoryCorrected":false,"payment":null,"pot":null,"items":[]}]')''',
+  '''INSERT INTO transactions (entry_id, type, name, amount, date, category_id, payment) VALUES
+    (1, 'expense', 'Indomaret', 160000, '2026-12-30', 1, 'gopay'), (1, 'expense', 'Indomaret', 80000, '2026-12-30', 1, 'GoPay'),
+    (1, 'expense', 'Kopi', 20000, '2026-12-30', 1, 'dompet'), (1, 'expense', 'Makan', 100000, '2026-12-30', 1, 'Cash'),
+    (1, 'income', 'Gaji', 3000000, '2026-12-30', 3, 'jago')''',
+  "INSERT INTO items (transaction_id, name, price, category_id) VALUES (1, 'Sabun', 160000, 1)",
+];

@@ -17,7 +17,7 @@ Aplikasinya buat lo sendiri dulu, tapi open source supaya orang lain bisa make. 
 
 **Ga boleh kejadian:** nominal salah masuk diam-diam, ketikan ilang karena offline, atau data keuangan kekirim ke tempat lain selain Gemini.
 
-**Ga masuk versi 1:** iPhone, saldo per rekening/e-wallet, login dan sinkron antar HP, budget/limit bulanan, beberapa foto buat satu struk, nyimpen foto struk, baca notifikasi, widget, catetan rutin otomatis, mata uang selain rupiah.
+**Ga masuk versi 1:** iPhone, login dan sinkron antar HP, budget/limit bulanan, beberapa foto buat satu struk, nyimpen foto struk, baca notifikasi, widget, catetan rutin otomatis, mata uang selain rupiah.
 
 ## Keputusan yang udah lo ambil
 

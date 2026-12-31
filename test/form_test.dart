@@ -17,6 +17,7 @@ void main() {
     expect(error(expense(80000)), isNull);
     expect(error(income(80000)), isNull);
     expect(error(potTx(TxType.save, 80000)), isNull);
+    expect(error(move(80000)), isNull);
   });
 
   test('catatan salah punya pesan', () {
@@ -29,6 +30,9 @@ void main() {
       'kategori kosong': expense(1000).copyWith(category: () => null),
       'pos kosong': potTx(TxType.save, 1000).copyWith(pot: () => null),
       'pos tidak ada': potTx(TxType.save, 1000, pot: 'Rumah'),
+      'pindah tanpa asal': move(1000, from: null),
+      'pindah tanpa tujuan': move(1000, to: null),
+      'pindah ke tempat yang sama': move(1000, from: 'gopay'),
       'barang tanpa nama': expense(
         1000,
         items: const [Item(name: '', price: 1000, category: 'Belanja')],

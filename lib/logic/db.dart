@@ -57,9 +57,16 @@ const _fallbackName = 'Lainnya';
 Future<Database> openAppDb(DatabaseFactory factory, String path) => factory.openDatabase(
   path,
   options: OpenDatabaseOptions(
-    version: 1,
+    version: 2,
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-    onOpen: mergeCashNames,
+    onUpgrade: (db, _, _) async {
+      await db.execute('ALTER TABLE transactions ADD COLUMN move_to TEXT');
+      await db.execute(_createSources);
+      await mergeCashNames(db);
+      await db.execute(
+        'INSERT OR IGNORE INTO sources (name) SELECT payment FROM transactions WHERE payment IS NOT NULL ORDER BY id',
+      );
+    },
     onCreate: (db, _) async {
       await db.execute('''
         CREATE TABLE categories (
@@ -98,8 +105,10 @@ Future<Database> openAppDb(DatabaseFactory factory, String path) => factory.open
           category_id INTEGER REFERENCES categories (id),
           category_corrected INTEGER NOT NULL DEFAULT 0,
           payment TEXT,
+          move_to TEXT,
           pot_id INTEGER REFERENCES pots (id)
         )''');
+      await db.execute(_createSources);
       await db.execute('CREATE INDEX transactions_date ON transactions (date)');
       await db.execute('CREATE INDEX transactions_entry ON transactions (entry_id)');
       await db.execute('''
@@ -122,6 +131,22 @@ Future<Database> openAppDb(DatabaseFactory factory, String path) => factory.open
     },
   ),
 );
+
+/// [opening] sudah disesuaikan supaya ditambah semua catatan hasilnya isi sekarang.
+const _createSources = '''
+  CREATE TABLE sources (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    opening INTEGER NOT NULL DEFAULT 0
+  )''';
+
+/// Isi sekarang dari sumber `s`.
+const _balance = '''
+  s.opening
+  + COALESCE((
+      SELECT SUM(CASE WHEN type IN ('income', 'withdraw') THEN amount ELSE -amount END)
+      FROM transactions WHERE payment = s.name COLLATE NOCASE), 0)
+  + COALESCE((SELECT SUM(amount) FROM transactions WHERE move_to = s.name COLLATE NOCASE), 0)''';
 
 /// Merapikan catatan lama dan hasil impor yang masih memakai sebutan lain untuk tunai.
 Future<void> mergeCashNames(DatabaseExecutor db) => db.rawUpdate(
@@ -206,6 +231,7 @@ class Store {
                   category: t['category'] as String?,
                   categoryCorrected: t['category_corrected'] == 1,
                   payment: t['payment'] as String?,
+                  moveTo: t['move_to'] as String?,
                   pot: t['pot'] as String?,
                   items: [
                     for (final i in itemRows)
@@ -271,17 +297,21 @@ class Store {
 
   Future<void> _insertTxs(Transaction txn, int id, List<Tx> txs) async {
     for (final t in txs) {
-      final isPot = t.type == TxType.save || t.type == TxType.withdraw;
+      final payment = cleanPayment(t.payment), moveTo = cleanPayment(t.moveTo);
+      for (final name in [?payment, ?moveTo]) {
+        await txn.rawInsert('INSERT OR IGNORE INTO sources (name) VALUES (?)', [name]);
+      }
       final txId = await txn.insert('transactions', {
         'entry_id': id,
         'type': t.type.name,
         'name': t.name,
         'amount': t.amount,
         'date': t.date,
-        'category_id': isPot ? null : await _categoryId(txn, t.category, t.type),
+        'category_id': t.type.usesPot || t.type == TxType.move ? null : await _categoryId(txn, t.category, t.type),
         'category_corrected': t.categoryCorrected ? 1 : 0,
-        'payment': cleanPayment(t.payment),
-        'pot_id': isPot ? await _potId(txn, t.pot) : null,
+        'payment': payment,
+        'move_to': moveTo,
+        'pot_id': t.type.usesPot ? await _potId(txn, t.pot) : null,
       });
       for (final i in t.items) {
         await txn.insert('items', {
@@ -324,15 +354,11 @@ class Store {
     final corrected = await db.rawQuery('''
       SELECT t.name, c.name AS category FROM transactions t JOIN categories c ON c.id = t.category_id
       WHERE t.category_corrected = 1 ORDER BY t.id''');
-    // COLLATE NOCASE + MAX(id): ejaan terakhir yang dipakai user.
-    final payments = await db.rawQuery('''
-      SELECT payment, MAX(id) FROM transactions WHERE payment IS NOT NULL
-      GROUP BY payment COLLATE NOCASE ORDER BY COUNT(*) DESC LIMIT 20''');
     return ParseContext(
       createdDate: createdAt.substring(0, 10),
       categories: await listCategories(),
       pots: await listPots(),
-      payments: [for (final p in payments) p['payment']! as String],
+      payments: [for (final s in await listSources()) s.name],
       remembered: {for (final r in corrected) (r['name']! as String).toLowerCase(): r['category']! as String},
     );
   }
@@ -495,6 +521,40 @@ class Store {
         amount: r['amount']! as int,
       ),
   ];
+
+  Future<List<Source>> listSources() async => [
+    for (final r in await db.rawQuery('SELECT s.id, s.name, $_balance AS balance FROM sources s ORDER BY s.id'))
+      Source(id: r['id']! as int, name: r['name']! as String, balance: r['balance']! as int),
+  ];
+
+  /// [balance] adalah isi sekarang. Catatan sesudahnya dihitung dari situ.
+  Future<int> saveSource({int? id, required String name, required int balance}) => _unique(
+    'Sumber',
+    name,
+    (typed) => db.transaction((txn) async {
+      final n = cleanPayment(typed)!;
+      final int saved;
+      if (id == null) {
+        saved = await txn.insert('sources', {'name': n});
+      } else {
+        saved = id;
+        final old = (await txn.query('sources', where: 'id = ?', whereArgs: [id])).single['name'];
+        await txn.update('sources', {'name': n}, where: 'id = ?', whereArgs: [id]);
+        for (final column in ['payment', 'move_to']) {
+          await txn.update('transactions', {column: n}, where: '$column = ? COLLATE NOCASE', whereArgs: [old]);
+        }
+      }
+      final now = (await txn.rawQuery('SELECT $_balance AS balance FROM sources s WHERE s.id = ?', [saved])).single;
+      await txn.rawUpdate('UPDATE sources SET opening = opening + ? WHERE id = ?', [
+        balance - (now['balance']! as int),
+        saved,
+      ]);
+      return saved;
+    }),
+  );
+
+  /// Catatannya tetap ada. Kalau namanya dipakai lagi, sumbernya muncul lagi.
+  Future<void> deleteSource(int id) => db.delete('sources', where: 'id = ?', whereArgs: [id]);
 
   Future<int> _unique(String what, String name, Future<int> Function(String name) write) async {
     final n = name.trim();

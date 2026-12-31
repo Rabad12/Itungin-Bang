@@ -475,5 +475,51 @@
     "date": "2026-12-30"
    }
   ]
+ },
+ {
+  "text": "tf ke gopay dari bca 100rb",
+  "expect": [
+   {
+    "type": "move",
+    "payment": "BCA",
+    "moveTo": "GoPay",
+    "amount": 100000,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "tarik tunai 200rb dari bca",
+  "expect": [
+   {
+    "type": "move",
+    "payment": "BCA",
+    "moveTo": "Tunai",
+    "amount": 200000,
+    "date": "2026-12-30"
+   }
+  ]
+ },
+ {
+  "text": "tf ke mama 100rb dari bca",
+  "expect": [
+   {
+    "type": "expense",
+    "name": "mama",
+    "amount": 100000,
+    "category": [
+     "Makan & minum",
+     "Jajan",
+     "Belanja",
+     "Transport",
+     "Tagihan",
+     "Hiburan",
+     "Kesehatan",
+     "Lainnya"
+    ],
+    "payment": "BCA",
+    "date": "2026-12-30"
+   }
+  ]
  }
 ]

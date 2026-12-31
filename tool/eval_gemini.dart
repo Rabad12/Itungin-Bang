@@ -31,6 +31,10 @@ String? _wrong(Tx t, Map<String, Object?> want) {
   if (t.type.name != want['type']) return 'jenis ${t.type.name}';
   if (t.amount != want['amount']) return 'nominal ${t.amount}';
   if (t.date != want['date']) return 'tanggal ${t.date}';
+  if (want['moveTo'] != null) {
+    final ok = low(t.payment) == low(want['payment']) && low(t.moveTo) == low(want['moveTo']);
+    return ok ? null : 'pindah ${t.title}';
+  }
   if (want['pot'] != null) return low(t.pot) == low(want['pot']) ? null : 'pos ${t.pot}';
   if (!low(t.name).contains(low(want['name']))) return 'nama ${t.name}';
   if (!(want['category']! as List).contains(t.category)) return 'kategori ${t.category}';
@@ -87,7 +91,7 @@ Future<void> main() async {
     if (problem.isEmpty) right++;
     stdout.writeln('${problem.isEmpty ? 'BENAR' : 'SALAH'}  $text ${[for (final x in d.reasons) x.name]} $problem');
   }
-  stdout.writeln('\nKetikan benar: $right/${cases.length} (minimal 28)');
+  stdout.writeln('\nKetikan benar: $right/${cases.length} (minimal ${cases.length - 2})');
   stdout.writeln('Langsung tersimpan: $autoSaved/${cases.length}');
   stdout.writeln('Nominal salah yang lolos: $silentWrong (harus 0)');
 

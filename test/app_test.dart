@@ -102,7 +102,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Nama'), 'Indomaret');
     await tester.pump();
     expect(find.text('80.000'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jajan').last);
     await tester.pumpAndSettle();
@@ -165,7 +165,7 @@ void main() {
     expect(find.byTooltip('Hapus catetan'), findsNothing);
     await tester.enterText(find.widgetWithText(TextFormField, 'Nominal'), '80000');
     await tester.enterText(find.widgetWithText(TextFormField, 'Nama'), 'Indomaret');
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jajan').last);
     await tester.pumpAndSettle();
@@ -265,7 +265,109 @@ void main() {
     expect(find.text('Edit catetan'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -1500));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke mana (boleh kosong)'), findsOneWidget);
+    expect(find.text('Masuk ke mana'), findsOneWidget);
+  });
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> addSource(WidgetTester tester, String name, String balance) async {
+    await tap(tester, find.text('Tambah sumber'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nama'), name);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Isi sekarang'), balance);
+    await tap(tester, find.text('Simpan'));
+  }
+
+  Future<Map<String, int>> balances() async => {for (final s in await store.listSources()) s.name: s.balance};
+
+  testWidgets('uang: tambah sumber, ikut catatan, samakan, dan hapus', (tester) async {
+    await start(tester);
+    await tap(tester, find.text('Uang'));
+    expect(find.textContaining('Belum ada sumber uang'), findsOneWidget);
+    await addSource(tester, 'Jago', '2900000');
+    await addSource(tester, 'GoPay', '');
+    expect(find.text('2.900.000'), findsNWidgets(2));
+    await addSource(tester, 'jago', '1');
+    expect(find.text('Sumber "jago" sudah ada.'), findsOneWidget);
+    await tap(tester, find.text('Ga jadi'));
+
+    await tap(tester, find.text('Catet'));
+    await type(tester, 'indomaret 80K gopay');
+    await tap(tester, find.text('Uang'));
+    expect(find.text('-80.000'), findsOneWidget);
+    expect(find.text('2.820.000'), findsOneWidget);
+
+    await tap(tester, find.text('GoPay'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Isi sekarang'), '160000');
+    await tap(tester, find.text('Simpan'));
+    expect(find.text('3.060.000'), findsOneWidget);
+    await tap(tester, find.text('GoPay'));
+    await tap(tester, find.text('Hapus'));
+    expect(find.text('Hapus GoPay?'), findsOneWidget);
+    await tap(tester, find.text('Hapus').last);
+    expect(await balances(), {'Jago': 2900000});
+    expect(await entries(), hasLength(1));
+  });
+
+  testWidgets('pindah uang lewat form', (tester) async {
+    await start(tester);
+    await store.saveSource(name: 'Jago', balance: 2900000);
+    await store.saveSource(name: 'GoPay', balance: 160000);
+    await type(tester, 'indomaret 80K gopay');
+    await tap(tester, find.text('Uang'));
+    await tap(tester, find.text('Pindah uang'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nominal'), '100000');
+    await tap(tester, find.text('Simpan'));
+    expect(find.text('Pilih uangnya dari mana dan ke mana.'), findsOneWidget);
+    await tap(tester, find.byType(DropdownButtonFormField<String>).first);
+    await tap(tester, find.text('Jago').last);
+    await tap(tester, find.byType(DropdownButtonFormField<String>).last);
+    await tap(tester, find.text('GoPay').last);
+    await tap(tester, find.text('Simpan'));
+    expect(await balances(), {'Jago': 2800000, 'GoPay': 180000});
+    await tap(tester, find.text('Catet'));
+    expect(find.text('Jago → GoPay'), findsOneWidget);
+    expect(find.text('100.000'), findsOneWidget);
+  });
+
+  testWidgets('pindah uang yang diketik langsung kesimpen', (tester) async {
+    answer = (_, ctx) => ReadResult.ok([
+      ParsedTx(
+        type: TxType.move,
+        name: 'x',
+        amount: 100000,
+        date: ctx.createdDate,
+        payment: 'jago',
+        moveTo: 'gopay', //
+      ),
+    ]);
+    await start(tester);
+    await store.saveSource(name: 'Jago', balance: 2900000);
+    await store.saveSource(name: 'GoPay', balance: 160000);
+    await type(tester, 'tf ke gopay dari jago 100rb');
+    expect(find.text('Kesimpen: Jago → GoPay 100.000 · Pindah uang'), findsOneWidget);
+    expect(await balances(), {'Jago': 2800000, 'GoPay': 260000});
+  });
+
+  testWidgets('sumber di form: pilihan, bikin baru, dan yang sudah dihapus tetap kelihatan', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester);
+    await type(tester, 'indomaret 80K gopay');
+    await store.deleteSource((await store.listSources()).single.id);
+    await tap(tester, find.text('-80.000'));
+    expect(find.text('GoPay'), findsOneWidget);
+    await tap(tester, find.text('GoPay'));
+    expect(find.text('Ga disebut'), findsOneWidget);
+    await tap(tester, find.text('Ga disebut'));
+    await tap(tester, find.text('Tambah sumber baru'));
+    await tester.enterText(find.widgetWithText(TextField, 'Nama baru'), 'dompet');
+    await tap(tester, find.text('Bikin'));
+    await tap(tester, find.text('Simpan'));
+    expect(await balances(), {'Tunai': -80000});
   });
 
   testWidgets('layar tetap muat di HP kecil dengan huruf besar', (tester) async {
@@ -288,6 +390,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Grafik'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('Uang'));
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('GoPay'));
+    expect(find.text('Isi sekarang'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

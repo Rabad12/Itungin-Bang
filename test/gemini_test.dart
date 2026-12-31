@@ -86,6 +86,17 @@ void main() {
     expect(format['schema'], isA<Map<String, Object?>>());
   });
 
+  test('AI bisa menjawab pindah uang', () async {
+    late http.Request sent;
+    await read((req) async {
+      sent = req;
+      return http.Response(reply(okText), 200);
+    });
+    final body = jsonDecode(sent.body) as Map<String, Object?>;
+    final schema = jsonEncode((body['response_format'] as Map)['schema']);
+    expect(schema, allOf(contains('"move"'), contains('"moveTo"')));
+  });
+
   test('saldo pos dan ingatan kategori tidak dikirim', () async {
     late String body;
     await read((req) async {

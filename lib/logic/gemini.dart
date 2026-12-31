@@ -114,6 +114,7 @@ Jenis (type):
 - expense: belanja atau membayar sesuatu.
 - income: uang masuk seperti gaji, transfer dari orang, hasil jualan.
 - save: menabung ke pos tabungan. withdraw: mengambil dari pos tabungan. Isi "pot" dengan nama posnya.
+- move: memindahkan uang antar tempat uang milik pengguna sendiri, misalnya isi saldo dompet digital, transfer antar rekening sendiri, tarik atau setor tunai. payment = asalnya, moveTo = tujuannya, kosongkan yang tidak disebut. Transfer ke orang atau toko adalah expense, bukan move. Biaya admin yang disebut jadi expense sendiri dari asal yang sama.
 
 Aturan:
 - Satu ketikan bisa berisi beberapa transaksi. Urutannya sama dengan ketikan. Kalau tidak ada transaksi, kembalikan daftar kosong.
@@ -138,7 +139,7 @@ String _prompt(String text, bool hasPhoto, ParseContext ctx) => [
   'Kategori pengeluaran: ${_names(ctx, TxType.expense)}',
   'Kategori pemasukan: ${_names(ctx, TxType.income)}',
   'Pos tabungan: ${ctx.pots.map((p) => p.name).join(', ')}',
-  'Cara bayar yang pernah dipakai: ${ctx.payments.join(', ')}',
+  'Tempat uang pengguna: ${ctx.payments.join(', ')}',
   hasPhoto ? 'Baca foto ini. Teks tambahan dari pengguna: "$text"' : 'Ketikan pengguna: "$text"',
 ].join('\n');
 
@@ -171,6 +172,7 @@ Map<String, Object?> _schema(ParseContext ctx) {
         'category': category,
         'typedCategory': string,
         'payment': string,
+        'moveTo': string,
         'pot': string,
         'unsure': {'type': 'boolean'},
         'items': array(object({'name': string, 'price': integer, 'category': category})),

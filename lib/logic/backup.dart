@@ -45,6 +45,7 @@ final Map<String, Map<String, _Check>> _tables = {
     'fallback': _isFlag,
   },
   'pots': {'id': _isInt, 'name': _isText, 'target': _orNull(_isInt)},
+  'sources': {'id': _isInt, 'name': _isText, 'opening': _isInt},
   'entries': {
     'id': _isInt,
     'raw_text': _isText,
@@ -66,6 +67,7 @@ final Map<String, Map<String, _Check>> _tables = {
     'category_id': _orNull(_isInt),
     'category_corrected': _isFlag,
     'payment': _orNull(_isText),
+    'move_to': _orNull(_isText),
     'pot_id': _orNull(_isInt),
   },
   'items': {'id': _isInt, 'transaction_id': _isInt, 'name': _isText, 'price': _isInt, 'category_id': _isInt},

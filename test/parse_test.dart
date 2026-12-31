@@ -27,6 +27,8 @@ ParsedTx tx({
   String? category = 'Belanja',
   String? typed,
   String? pot,
+  String? payment = 'GoPay',
+  String? moveTo,
   bool unsure = false,
   List<Item> items = const [],
 }) => ParsedTx(
@@ -36,7 +38,8 @@ ParsedTx tx({
   date: date,
   category: category,
   typedCategory: typed,
-  payment: 'GoPay',
+  payment: payment,
+  moveTo: moveTo,
   pot: pot,
   unsure: unsure,
   items: items,
@@ -176,6 +179,31 @@ void main() {
     });
   });
 
+  group('pindah uang', () {
+    Decision d(String? from, String? to) =>
+        text('tf 100rb', [tx(type: TxType.move, name: 'x', amount: 100000, payment: from, moveTo: to)]);
+
+    test('dua ujung jelas langsung simpan, asal baru boleh', () {
+      final t = d('jago', 'gopay');
+      expect(t.reasons, isEmpty);
+      expect((t.txs.single.title, t.txs.single.category), ('jago → GoPay', null));
+    });
+    test('ujung yang kosong, sama, atau tujuan yang belum ada harus dicek', () {
+      for (final (from, to) in [(null, 'gopay'), ('jago', null), ('GOPAY', 'gopay'), ('gopay', 'Mama')]) {
+        expect(d(from, to).reasons, [ReviewReason.moveUnclear], reason: '$from ke $to');
+      }
+      expect(d('gopay', 'Mama').txs.single.moveTo, 'Mama');
+    });
+    test('biaya admin jadi pengeluaran sendiri', () {
+      final r = text('tf ke gopay dari jago 100rb admin 1rb', [
+        tx(type: TxType.move, name: 'x', amount: 100000, payment: 'jago', moveTo: 'gopay'),
+        tx(name: 'Admin', amount: 1000, payment: 'jago'),
+      ]);
+      expect(r.reasons, isEmpty);
+      expect([for (final t in r.txs) t.type], [TxType.move, TxType.expense]);
+    });
+  });
+
   test('tanggal masa depan atau tidak ada harus dicek', () {
     expect(text('indomaret 80k', [tx(date: '2026-12-31')]).reasons, [ReviewReason.dateOdd]);
     expect(text('indomaret 80k', [tx(date: '2026-02-31')]).reasons, [ReviewReason.dateOdd]);
@@ -230,6 +258,9 @@ void main() {
       final t = validateParsed(json())!.single;
       expect(t.amount, 80000);
       expect(t.items.single.name, 'Sabun');
+    });
+    test('tujuan pindah uang dibaca', () {
+      expect(validateParsed(json({'type': 'move', 'moveTo': ' GoPay '}))!.single.moveTo, 'GoPay');
     });
     test('teks kosong dianggap tidak ada', () {
       expect(validateParsed(json({'payment': ' ', 'typedCategory': ''}))!.single.payment, isNull);

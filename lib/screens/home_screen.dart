@@ -6,6 +6,7 @@ import '../logic/dates.dart';
 import '../logic/db.dart';
 import '../logic/form.dart';
 import '../logic/models.dart';
+import '../logic/parse.dart';
 import 'entry_screen.dart';
 import 'month_title.dart';
 import 'settings_screen.dart';
@@ -249,10 +250,11 @@ class _HomeScreenState extends State<HomeScreen> {
       TxType.income => ('+${formatRupiah(t.amount)}', t.category),
       TxType.save => (formatRupiah(t.amount), 'Ditabung'),
       TxType.withdraw => (formatRupiah(t.amount), 'Diambil dari tabungan'),
+      TxType.move => (formatRupiah(t.amount), moveName),
     };
     return ListTile(
-      title: Text(t.name),
-      subtitle: Text([?note, ?t.payment].join(' · ')),
+      title: Text(t.title),
+      subtitle: Text([?note, if (t.type != TxType.move) ?t.payment].join(' · ')),
       trailing: Text(
         amount,
         style: text.titleMedium?.copyWith(
@@ -281,12 +283,13 @@ class _HomeScreenState extends State<HomeScreen> {
 const _tabular = [FontFeature.tabularFigures()];
 
 String savedText(List<Tx> txs) {
-  if (txs.length > 1) return 'Kesimpen ${txs.length} catetan: ${txs.map((t) => t.name).join(', ')}';
+  if (txs.length > 1) return 'Kesimpen ${txs.length} catetan: ${txs.map((t) => t.title).join(', ')}';
   final t = txs.single;
   final note = switch (t.type) {
     TxType.save => 'Ditabung',
     TxType.withdraw => 'Diambil dari tabungan',
+    TxType.move => moveName,
     _ => t.category,
   };
-  return 'Kesimpen: ${t.name} ${formatRupiah(t.amount)} · $note';
+  return 'Kesimpen: ${t.title} ${formatRupiah(t.amount)} · $note';
 }

@@ -10,8 +10,13 @@ String? txError(Tx t, List<Category> categories, List<Pot> pots) {
 
   if (t.amount <= 0) return 'Isi nominalnya dulu.';
   if (!isRealDate(t.date)) return 'Tanggalnya belum benar.';
-  if (t.type == TxType.save || t.type == TxType.withdraw) {
+  if (t.type.usesPot) {
     return pots.any((p) => p.name == t.pot) ? null : 'Pilih pos tabungannya dulu.';
+  }
+  if (t.type == TxType.move) {
+    final from = cleanPayment(t.payment), to = cleanPayment(t.moveTo);
+    if (from == null || to == null) return 'Pilih uangnya dari mana dan ke mana.';
+    return from.toLowerCase() == to.toLowerCase() ? 'Asal dan tujuannya ga boleh sama.' : null;
   }
   if (t.name.trim().isEmpty) return 'Isi namanya dulu.';
   if (!known(t.category, t.type)) return 'Pilih kategorinya dulu.';
@@ -45,6 +50,7 @@ const reasonText = {
   ReviewReason.potShort: 'Yang diambil lebih gede dari isi posnya.',
   ReviewReason.photo: 'Hasil foto, cocokin dulu sama struknya.',
   ReviewReason.sumMismatch: 'Jumlah barang ga sama dengan totalnya. Bisa diskon atau pajak, bisa juga salah baca.',
+  ReviewReason.moveUnclear: 'Cek lagi uangnya pindah dari mana ke mana.',
 };
 
 const errorText = {

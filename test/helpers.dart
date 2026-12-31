@@ -32,6 +32,9 @@ Tx income(int amount, {String date = '2026-12-30'}) =>
 Tx potTx(TxType type, int amount, {String pot = 'Liburan', String date = '2026-12-30'}) =>
     Tx(type: type, name: pot, amount: amount, date: date, pot: pot);
 
+Tx move(int amount, {String? from = 'Jago', String? to = 'GoPay', String date = '2026-12-30'}) =>
+    Tx(type: TxType.move, name: 'Pindah uang', amount: amount, date: date, payment: from, moveTo: to);
+
 /// Tambah entry lalu langsung simpan, seperti hasil baca yang jelas.
 Future<int> addSaved(Store store, List<Tx> txs, {String createdAt = '2026-12-30T10:00:00'}) async {
   final id = await store.addEntry(rawText: 'x', createdAt: createdAt);

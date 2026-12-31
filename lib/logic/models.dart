@@ -1,4 +1,14 @@
-enum TxType { expense, income, save, withdraw }
+enum TxType {
+  expense,
+  income,
+  save,
+  withdraw,
+
+  /// Pindah uang antar sumber milik sendiri.
+  move;
+
+  bool get usesPot => this == save || this == withdraw;
+}
 
 /// Satu baris struk. [price] total baris itu, sudah dikali jumlahnya.
 class Item {
@@ -27,6 +37,7 @@ class ParsedTx {
     this.category,
     this.typedCategory,
     this.payment,
+    this.moveTo,
     this.pot,
     this.unsure = false,
     this.items = const [],
@@ -43,6 +54,7 @@ class ParsedTx {
   /// Kata kategori yang diketik user sendiri.
   final String? typedCategory;
   final String? payment;
+  final String? moveTo;
   final String? pot;
   final bool unsure;
   final List<Item> items;
@@ -58,6 +70,7 @@ class Tx {
     this.category,
     this.categoryCorrected = false,
     this.payment,
+    this.moveTo,
     this.pot,
     this.items = const [],
   });
@@ -70,6 +83,7 @@ class Tx {
     category: j['category'] as String?,
     categoryCorrected: j['categoryCorrected'] as bool,
     payment: j['payment'] as String?,
+    moveTo: j['moveTo'] as String?,
     pot: j['pot'] as String?,
     items: [for (final i in j['items'] as List) Item.fromJson(i as Map<String, Object?>)],
   );
@@ -82,9 +96,16 @@ class Tx {
 
   /// User mengganti kategorinya sendiri, jadi diingat untuk nama yang sama.
   final bool categoryCorrected;
+
+  /// Sumber uangnya: asal untuk uang keluar, tujuan untuk uang masuk.
   final String? payment;
+
+  /// Tujuan [TxType.move], yang asalnya ada di [payment].
+  final String? moveTo;
   final String? pot;
   final List<Item> items;
+
+  String get title => type == TxType.move ? '${payment ?? '?'} → ${moveTo ?? '?'}' : name;
 
   Tx copyWith({
     TxType? type,
@@ -94,6 +115,7 @@ class Tx {
     String? Function()? category,
     bool? categoryCorrected,
     String? Function()? payment,
+    String? Function()? moveTo,
     String? Function()? pot,
     List<Item>? items,
   }) => Tx(
@@ -104,6 +126,7 @@ class Tx {
     category: category == null ? this.category : category(),
     categoryCorrected: categoryCorrected ?? this.categoryCorrected,
     payment: payment == null ? this.payment : payment(),
+    moveTo: moveTo == null ? this.moveTo : moveTo(),
     pot: pot == null ? this.pot : pot(),
     items: items ?? this.items,
   );
@@ -116,6 +139,7 @@ class Tx {
     'category': category,
     'categoryCorrected': categoryCorrected,
     'payment': payment,
+    'moveTo': moveTo,
     'pot': pot,
     'items': [for (final i in items) i.toJson()],
   };
@@ -133,6 +157,7 @@ enum ReviewReason {
   potShort,
   photo,
   sumMismatch,
+  moveUnclear,
 }
 
 class Category {
@@ -154,5 +179,14 @@ class Pot {
   final int id;
   final String name;
   final int? target;
+  final int balance;
+}
+
+/// Tempat uang: dompet digital, bank, atau tunai.
+class Source {
+  const Source({required this.id, required this.name, required this.balance});
+
+  final int id;
+  final String name;
   final int balance;
 }

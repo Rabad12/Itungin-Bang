@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
@@ -9,16 +8,20 @@ import '../logic/form.dart';
 import '../logic/gemini.dart';
 import '../logic/models.dart';
 import '../logic/parse.dart';
+import 'rupiah_field.dart';
 import 'settings_screen.dart';
 
 /// Satu form untuk mengedit, mengecek hasil AI, dan mengisi manual.
 class EntryScreen extends StatefulWidget {
-  const EntryScreen({super.key, required this.services, this.entryId});
+  const EntryScreen({super.key, required this.services, this.entryId, this.type = TxType.expense});
 
   final Services services;
 
   /// Null untuk catatan baru yang diisi sendiri.
   final int? entryId;
+
+  /// Jenis awal untuk catatan baru.
+  final TxType type;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -32,16 +35,18 @@ class _Draft {
   Tx tx;
   final List<_ItemDraft> items;
 
-  bool get usesPot => tx.type == TxType.save || tx.type == TxType.withdraw;
-
   Tx get result {
-    final t = usesPot
-        ? tx.copyWith(name: tx.pot ?? '', category: () => null, items: [])
-        : tx.copyWith(
-            name: tx.name.trim(),
-            pot: () => null,
-            items: tx.type == TxType.expense ? [for (final i in items) i.item] : [],
-          );
+    final t = switch (tx.type) {
+      TxType.save ||
+      TxType.withdraw => tx.copyWith(name: tx.pot ?? '', category: () => null, moveTo: () => null, items: []),
+      TxType.move => tx.copyWith(name: moveName, category: () => null, pot: () => null, items: []),
+      TxType.expense || TxType.income => tx.copyWith(
+        name: tx.name.trim(),
+        pot: () => null,
+        moveTo: () => null,
+        items: tx.type == TxType.expense ? [for (final i in items) i.item] : [],
+      ),
+    };
     return before == null ? t : markCorrections([before!], [t]).single;
   }
 }
@@ -58,6 +63,7 @@ class _EntryScreenState extends State<EntryScreen> {
   List<_Draft> _drafts = [];
   List<Category> _categories = [];
   List<Pot> _pots = [];
+  List<String> _sources = [];
   String? _error;
   bool _busy = false;
 
@@ -75,7 +81,7 @@ class _EntryScreenState extends State<EntryScreen> {
     final entry = id == null ? null : await _store.getEntry(id);
     await _loadChoices();
     if (!mounted) return;
-    if (id == null) return setState(() => _drafts = [_Draft(emptyTx(_createdAt))]);
+    if (id == null) return setState(() => _drafts = [_Draft(emptyTx(_createdAt).copyWith(type: widget.type))]);
     if (entry == null) return Navigator.of(context).pop();
     final txs = entry.status == EntryStatus.done ? entry.txs : entry.drafts;
     setState(() {
@@ -88,10 +94,12 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _loadChoices() async {
     final categories = await _store.listCategories();
     final pots = await _store.listPots();
+    final sources = await _store.listSources();
     if (mounted) {
       setState(() {
         _categories = categories;
         _pots = pots;
+        _sources = [for (final s in sources) s.name];
       });
     }
   }
@@ -284,6 +292,7 @@ class _EntryScreenState extends State<EntryScreen> {
             (TxType.income, 'Masuk'),
             (TxType.save, 'Nabung'),
             (TxType.withdraw, 'Ambil tabungan'),
+            (TxType.move, moveName),
           ])
             ChoiceChip(
               label: Text(label),
@@ -293,14 +302,18 @@ class _EntryScreenState extends State<EntryScreen> {
         ],
       ),
       gap,
-      _amountField(
-        key: (d, 'amount'),
+      RupiahField(
+        key: ValueKey((d, 'amount')),
         label: 'Nominal',
         value: t.amount,
-        onChanged: (n) => d.tx = d.tx.copyWith(amount: n),
+        onChanged: (n) => setState(() => d.tx = d.tx.copyWith(amount: n)),
       ),
       gap,
-      if (d.usesPot)
+      if (t.type == TxType.move) ...[
+        ..._source(d, 'Dari', t.payment, (v) => d.tx = d.tx.copyWith(payment: () => v)),
+        gap,
+        ..._source(d, 'Ke', t.moveTo, (v) => d.tx = d.tx.copyWith(moveTo: () => v)),
+      ] else if (t.type.usesPot)
         ..._choice(
           key: (d, 'pot'),
           label: 'Pos tabungan',
@@ -331,20 +344,32 @@ class _EntryScreenState extends State<EntryScreen> {
       ],
       gap,
       _dateField(d),
-      gap,
-      TextFormField(
-        key: ValueKey((d, 'payment')),
-        initialValue: t.payment,
-        decoration: InputDecoration(
-          labelText: t.type == TxType.income || t.type == TxType.withdraw
-              ? 'Masuk ke mana (boleh kosong)'
-              : 'Keluar dari mana (boleh kosong)',
+      if (t.type != TxType.move) ...[
+        gap,
+        ..._source(
+          d,
+          t.type == TxType.income || t.type == TxType.withdraw ? 'Masuk ke mana' : 'Keluar dari mana',
+          t.payment,
+          (v) => d.tx = d.tx.copyWith(payment: () => v),
+          none: 'Ga disebut',
         ),
-        onChanged: (v) => d.tx = d.tx.copyWith(payment: () => v.trim().isEmpty ? null : v.trim()),
-      ),
+      ],
       if (t.type == TxType.expense) ..._itemFields(d),
     ];
   }
+
+  /// Yang belum ada di daftar baru ditambahkan saat catatannya disimpan.
+  List<Widget> _source(_Draft d, String label, String? value, void Function(String?) onChanged, {String? none}) =>
+      _choice(
+        key: (d, label),
+        label: label,
+        value: value,
+        names: [..._sources, if (value != null && !_sources.contains(value)) value],
+        onChanged: (v) => onChanged(cleanPayment(v, _sources)),
+        create: 'Tambah sumber',
+        onCreate: (_) async {},
+        none: none,
+      );
 
   List<String> _names(TxType kind) => [
     for (final c in _categories)
@@ -381,6 +406,7 @@ class _EntryScreenState extends State<EntryScreen> {
     required void Function(String?) onChanged,
     required String create,
     required Future<void> Function(String name) onCreate,
+    String? none,
   }) {
     final known = names.contains(value);
     final missing = value != null && value.isNotEmpty && !known;
@@ -391,6 +417,7 @@ class _EntryScreenState extends State<EntryScreen> {
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: [
+          if (none != null) DropdownMenuItem(child: Text(none)),
           for (final n in names)
             DropdownMenuItem(
               value: n,
@@ -419,21 +446,6 @@ class _EntryScreenState extends State<EntryScreen> {
       ),
     ];
   }
-
-  Widget _amountField({
-    required Object key,
-    required String label,
-    required int value,
-    required void Function(int) onChanged,
-    bool allowNegative = false,
-  }) => TextFormField(
-    key: ValueKey(key),
-    initialValue: value == 0 ? '' : formatRupiah(value),
-    keyboardType: TextInputType.numberWithOptions(signed: allowNegative),
-    inputFormatters: [_RupiahFormatter(allowNegative: allowNegative)],
-    decoration: InputDecoration(labelText: label, prefixText: 'Rp '),
-    onChanged: (v) => setState(() => onChanged(int.tryParse(v.replaceAll('.', '')) ?? 0)),
-  );
 
   Widget _dateField(_Draft d) {
     final valid = isRealDate(d.tx.date);
@@ -485,12 +497,12 @@ class _EntryScreenState extends State<EntryScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        _amountField(
-          key: (i, 'price'),
+        RupiahField(
+          key: ValueKey((i, 'price')),
           label: 'Harga',
           value: i.item.price,
           allowNegative: true,
-          onChanged: (n) => i.item = i.item.copyWith(price: n),
+          onChanged: (n) => setState(() => i.item = i.item.copyWith(price: n)),
         ),
         const SizedBox(height: 12),
         ..._choice(
@@ -523,24 +535,5 @@ class _EntryScreenState extends State<EntryScreen> {
         ),
       ),
     ];
-  }
-}
-
-/// Menulis titik ribuan sambil user mengetik.
-class _RupiahFormatter extends TextInputFormatter {
-  _RupiahFormatter({required this.allowNegative});
-
-  final bool allowNegative;
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final minus = allowNegative && newValue.text.startsWith('-') ? '-' : '';
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > 12) return oldValue;
-    final text = minus + (digits.isEmpty ? '' : formatRupiah(int.parse(digits)));
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
   }
 }

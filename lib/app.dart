@@ -6,6 +6,7 @@ import 'logic/gemini.dart';
 import 'logic/queue.dart';
 import 'screens/charts_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/money_screen.dart';
 
 /// Yang dipakai bersama semua layar. Memberi tahu pendengarnya saat data berubah.
 class Services extends ChangeNotifier {
@@ -89,6 +90,7 @@ class _AppState extends State<App> {
         index: _tab,
         children: [
           HomeScreen(services: widget.services),
+          MoneyScreen(services: widget.services),
           ChartsScreen(services: widget.services),
         ],
       ),
@@ -97,6 +99,7 @@ class _AppState extends State<App> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.edit_note), label: 'Catet'),
+          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Uang'),
           NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Grafik'),
         ],
       ),

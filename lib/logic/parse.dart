@@ -14,6 +14,8 @@ class ParseContext {
   final String createdDate;
   final List<Category> categories;
   final List<Pot> pots;
+
+  /// Nama sumber uang yang ada.
   final List<String> payments;
 
   /// Nama huruf kecil ke kategori hasil koreksi user.
@@ -33,6 +35,8 @@ class Decision {
 /// Sebutan lain untuk uang tunai, semuanya disimpan sebagai [cashName].
 const cashWords = ['cash', 'dompet', 'kontan', 'duit cash', 'uang cash', 'uang tunai', 'tunai'];
 const cashName = 'Tunai';
+
+const moveName = 'Pindah uang';
 
 /// Cara bayar yang rapi. [known] membuat "gopay" ikut ejaan "GoPay" yang sudah dipakai.
 String? cleanPayment(String? payment, [Iterable<String> known = const []]) {
@@ -78,6 +82,7 @@ ParsedTx? _parsedTx(Object? json) {
       category: _text(json['category']),
       typedCategory: _text(json['typedCategory']),
       payment: _text(json['payment']),
+      moveTo: _text(json['moveTo']),
       pot: _text(json['pot']),
       unsure: json['unsure'] != false,
       items: parsedItems,
@@ -115,7 +120,7 @@ Decision decide(String rawText, bool isPhoto, List<ParsedTx> parsed, ParseContex
     if (!isPhoto && !extractAmounts(source).contains(p.amount)) reasons.add(ReviewReason.amountMismatch);
     unused.remove(p.amount);
 
-    if (p.type == TxType.save || p.type == TxType.withdraw) {
+    if (p.type.usesPot) {
       final pot = _match(ctx.pots.map((x) => x.name), p.pot);
       if (pot == null) {
         reasons.add(ReviewReason.unknownPot);
@@ -133,6 +138,14 @@ Decision decide(String rawText, bool isPhoto, List<ParsedTx> parsed, ParseContex
           pot: pot ?? p.pot,
         ),
       );
+      continue;
+    }
+
+    if (p.type == TxType.move) {
+      final from = cleanPayment(p.payment, ctx.payments), to = cleanPayment(p.moveTo, ctx.payments);
+      // Tujuan yang belum ada bisa jadi nama orang, dan transfer ke orang itu pengeluaran.
+      if (from == null || from == to || !ctx.payments.contains(to)) reasons.add(ReviewReason.moveUnclear);
+      txs.add(Tx(type: p.type, name: moveName, amount: p.amount, date: p.date, payment: from, moveTo: to));
       continue;
     }
 
